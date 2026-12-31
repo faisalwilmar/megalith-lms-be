@@ -13,9 +13,13 @@ quarkus:
     # Hibernate maps objects only. It must not generate or change the schema (ADR-001).
     schema-management:
       strategy: none
+  redis:
+    # Dev uses the compose Redis (localhost:6379), see %dev below.
+    # Test uses Dev Services with a pinned image, see %test below.
+    # Prod receives the address through environment variables (QUARKUS_REDIS_HOSTS).
 
-# Dev profile: uses the Dockerized PostgreSQL from infra/docker-compose.yml
-# (host port 5433). Start it with: docker compose -f infra/docker-compose.yml up -d
+# Dev profile: uses the Dockerized services from infra/docker-compose.yml.
+# Start them with: docker compose -f infra/docker-compose.yml up -d
 # Tests are unaffected: no %test datasource URL is configured, so Dev Services
 # provides a throwaway database for the test profile.
 "%dev":
@@ -25,11 +29,16 @@ quarkus:
       password: megalith
       jdbc:
         url: jdbc:postgresql://localhost:5433/megalith_lms
+    redis:
+      hosts: redis://localhost:6379
 
-# Tests get a temporary database from Dev Services.
-# Pin its image to 19.0. Do not let the tag float.
+# Tests get temporary services from Dev Services.
+# Pin their images. Do not let the tags float.
 "%test":
   quarkus:
     datasource:
       devservices:
         image-name: postgres:19.0
+    redis:
+      devservices:
+        image-name: redis:8.12.2
