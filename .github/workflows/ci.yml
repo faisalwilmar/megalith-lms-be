@@ -1,0 +1,27 @@
+# CI for the Megalith LMS backend.
+# Runs the full build and test suite, including the Docker-dependent tests.
+# The ubuntu runner ships with Docker, so Testcontainers and Quarkus Dev Services work.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25 with Maven cache
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Build and test
+        run: mvn -B verify
