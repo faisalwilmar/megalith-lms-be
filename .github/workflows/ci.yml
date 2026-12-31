@@ -14,9 +14,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
+        # v7+ detects SHA-256 repositories and initializes the working copy
+        # with the matching object format. Older versions fail with
+        # "mismatched algorithms: client sha1; server sha256".
+        uses: actions/checkout@v7
 
       - name: Set up JDK 25 with Maven cache
         uses: actions/setup-java@v4
