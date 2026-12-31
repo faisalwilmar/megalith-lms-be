@@ -1,0 +1,38 @@
+# Local development infrastructure for Megalith LMS.
+# Usage (from this folder):
+#   docker compose up -d      start PostgreSQL
+#   docker compose down       stop (data survives in the named volume)
+#   docker compose down -v    stop and WIPE data
+#
+# Credentials are intentionally simple: this stack is for local development only.
+# Host port 5433 keeps the container from clashing with any locally installed
+# PostgreSQL on the default 5432. Inside the container it is still 5432.
+
+name: megalith-lms-infra
+
+services:
+  postgres:
+    build:
+      context: ./postgres
+    image: megalith-lms/postgres:19.0
+    container_name: megalith-lms-postgres
+    environment:
+      POSTGRES_DB: megalith_lms
+      POSTGRES_USER: megalith
+      POSTGRES_PASSWORD: megalith
+      # Keep the cluster in a subdirectory so the named volume root stays clean.
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5433:5432"
+    volumes:
+      - megalith-postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U megalith -d megalith_lms"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  megalith-postgres-data:

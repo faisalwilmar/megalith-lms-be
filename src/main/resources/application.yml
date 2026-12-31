@@ -1,0 +1,35 @@
+greeting:
+  message: "hello"
+
+quarkus:
+  datasource:
+    # Build-time property: must live in the default section so packaged builds
+    # bake in the PostgreSQL kind (also used by Dev Services and tests).
+    db-kind: postgresql
+  flyway:
+    # Flyway owns the schema (ADR-001). Pending migrations run before the app serves traffic.
+    migrate-at-start: true
+  hibernate-orm:
+    # Hibernate maps objects only. It must not generate or change the schema (ADR-001).
+    schema-management:
+      strategy: none
+
+# Dev profile: uses the Dockerized PostgreSQL from infra/docker-compose.yml
+# (host port 5433). Start it with: docker compose -f infra/docker-compose.yml up -d
+# Tests are unaffected: no %test datasource URL is configured, so Dev Services
+# provides a throwaway database for the test profile.
+"%dev":
+  quarkus:
+    datasource:
+      username: megalith
+      password: megalith
+      jdbc:
+        url: jdbc:postgresql://localhost:5433/megalith_lms
+
+# Tests get a temporary database from Dev Services.
+# Pin its image to 19.0. Do not let the tag float.
+"%test":
+  quarkus:
+    datasource:
+      devservices:
+        image-name: postgres:19.0
