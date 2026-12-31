@@ -1,0 +1,9 @@
+# Local configuration overrides for dev mode.
+# Copy this file to config/application.properties and edit it.
+# Quarkus reads config/application.properties from the project root.
+# The file overrides the packaged application.yml. It is gitignored. Do not commit it.
+#
+# Examples:
+# quarkus.http.port=8081
+# quarkus.datasource.jdbc.url=jdbc:postgresql://localhost:5433/megalith_lms
+# quarkus.log.level=DEBUG

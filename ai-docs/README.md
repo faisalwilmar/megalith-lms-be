@@ -16,3 +16,5 @@ This folder holds project documentation for developers and AI tools.
 | File | Content |
 |---|---|
 | `001-flyway-for-database-migrations.md` | Decision: Flyway owns the database schema. Hibernate does object mapping only. |
+| `002-configuration-and-environments.md` | Decision: profile map, environment variables for prod, local overrides in `config/`. |
+| `003-infrastructure-stack.md` | Decision: infrastructure services with all pinned versions. |

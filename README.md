@@ -127,6 +127,30 @@ All data lives in gitignored folders under `infra/data/`. This design gives simp
 
 Note: MinIO no longer publishes community images. The PRD stack uses RustFS. RustFS speaks the same S3 API.
 
+## Configuration
+
+The application uses three profiles:
+
+| Profile | Services come from | Configuration |
+|---|---|---|
+| dev | `infra/docker-compose.yml` | `%dev` section of `application.yml` |
+| test | Dev Services and Testcontainers | `%test` section of `application.yml` |
+| prod | External services | Environment variables |
+
+To override values locally, copy `config/application.properties.example` to `config/application.properties` and edit it. This file is gitignored.
+
+Prod reads addresses and credentials from environment variables, for example `QUARKUS_DATASOURCE_JDBC_URL` and `AWS_ACCESS_KEY_ID`. See [ADR-002](ai-docs/002-configuration-and-environments.md).
+
+## Service health
+
+The application exposes three endpoints:
+
+| Endpoint | Purpose |
+|---|---|
+| `/q/health` | Overall status |
+| `/q/health/live` | Liveness. The process runs |
+| `/q/health/ready` | Readiness. Checks the database, Redis, file storage, RabbitMQ, and Keycloak |
+
 ## Build a package (optional)
 
 To make a production-style package:
