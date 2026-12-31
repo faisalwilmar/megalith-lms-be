@@ -1,12 +1,26 @@
 # Local development infrastructure for Megalith LMS.
 # Usage (from this folder):
-#   docker compose up -d      start PostgreSQL
-#   docker compose down       stop (data survives in the named volume)
-#   docker compose down -v    stop and WIPE data
+#   docker compose up -d        start all services
+#   docker compose down         stop (data survives in infra/data/)
+#   docker compose down -v      stop (also removes old named volumes; bind-mount data survives)
+#   wipe one service's data:    docker compose down, delete infra/data/<service>, up -d
+#
+# Every image tag is PINNED to an exact version. Do not use floating tags (ADR: no `latest`).
+# Pin dates are noted next to each image. Bump deliberately after reading release notes.
+#
+# Data of every service lives in a gitignored bind mount under infra/data/ —
+# visible on disk, ready for filesystem-level backups on the production server.
 #
 # Credentials are intentionally simple: this stack is for local development only.
-# Host port 5433 keeps the container from clashing with any locally installed
-# PostgreSQL on the default 5432. Inside the container it is still 5432.
+#
+# Host port map:
+#   5433  PostgreSQL    (container 5432 — avoids a locally installed PostgreSQL on 5432)
+#   6379  Redis
+#   9000  RustFS S3 API
+#   9001  RustFS Console (web UI)
+#   8180  Keycloak      (container 8080 — the Quarkus app owns host 8080)
+#   5672  RabbitMQ AMQP
+#   15672 RabbitMQ management UI
 
 name: megalith-lms-infra
 
@@ -20,12 +34,12 @@ services:
       POSTGRES_DB: megalith_lms
       POSTGRES_USER: megalith
       POSTGRES_PASSWORD: megalith
-      # Keep the cluster in a subdirectory so the named volume root stays clean.
+      # Keep the cluster in a subdirectory so the mount root stays clean.
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - "5433:5432"
     volumes:
-      - megalith-postgres-data:/var/lib/postgresql/data
+      - ./data/postgres:/var/lib/postgresql/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U megalith -d megalith_lms"]
@@ -34,5 +48,80 @@ services:
       retries: 5
       start_period: 10s
 
-volumes:
-  megalith-postgres-data:
+  redis:
+    image: redis:8.12.2 # pin: 8.12.2 — security release, 2026-12-08
+    container_name: megalith-lms-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./data/redis:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  rustfs:
+    # File storage: RustFS (S3-compatible) replaces MinIO.
+    # MinIO stopped publishing community images in 2025; the PRD stack moved to RustFS.
+    image: rustfs/rustfs:1.1.0 # pin: 1.1.0 — 2026-12-18
+    container_name: megalith-lms-rustfs
+    environment:
+      RUSTFS_ACCESS_KEY: megalith
+      RUSTFS_SECRET_KEY: megalith123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - ./data/rustfs:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4 # pin: 26.8.4 — 2026-12-21
+    container_name: megalith-lms-keycloak
+    command: start-dev --health-enabled=true
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./data/keycloak:/opt/keycloak/data
+    restart: unless-stopped
+    healthcheck:
+      # The image ships bash but not curl, so probe the management port via /dev/tcp.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  rabbitmq:
+    image: rabbitmq:4.4.2-management # pin: 4.4.2 — 2026-12-14
+    container_name: megalith-lms-rabbitmq
+    environment:
+      # The default `guest` account refuses remote connections.
+      # The app connects from the host, so use an explicit account.
+      RABBITMQ_DEFAULT_USER: megalith
+      RABBITMQ_DEFAULT_PASS: megalith
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - ./data/rabbitmq:/var/lib/rabbitmq
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s

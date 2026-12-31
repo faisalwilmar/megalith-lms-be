@@ -8,6 +8,10 @@ Backend for a learning management system (LMS).
 | Java | 25 |
 | Maven | 3.9+ |
 | PostgreSQL | 19.0 (pinned tag) |
+| Redis | 8.12.2 (pinned tag) |
+| RustFS (file storage) | 1.1.0 (pinned tag) |
+| Keycloak | 26.8.4 (pinned tag) |
+| RabbitMQ | 4.4.2 (pinned tag) |
 
 ## Before you start
 
@@ -17,7 +21,7 @@ Install this software:
 |---|---|
 | JDK 25 | Quarkus 4 needs Java 21 or later. This project uses 25. |
 | Maven 3.9+ | Not necessary if you use the Maven wrapper (see note). |
-| Docker Desktop | You need Docker to run the database and the tests. |
+| Docker Desktop | You need Docker to run the infrastructure and the tests. |
 | Git | To clone the repository. |
 
 > **Note:** You can use the Maven wrapper instead of a local Maven.
@@ -27,9 +31,19 @@ Install this software:
 
 To run the project for the first time:
 
-1. Clone the repository
-2. Go to the project directory
-3. Start the database:
+1. Clone the repository:
+
+   ```shell
+   git clone https://example.com/megalith-lms-be.git
+   ```
+
+2. Go to the project directory:
+
+   ```shell
+   cd megalith-lms-be
+   ```
+
+3. Start the infrastructure (all services):
 
    ```shell
    docker compose -f infra/docker-compose.yml up -d
@@ -49,7 +63,7 @@ To run the project for the first time:
 
 ### Start your work
 
-1. Start the database:
+1. Start the infrastructure:
 
    ```shell
    docker compose -f infra/docker-compose.yml up -d
@@ -67,21 +81,25 @@ To run the project for the first time:
 ### End your work
 
 1. Stop the application. Press `q` in the application terminal.
-2. Stop the database:
+2. Stop the infrastructure:
 
    ```shell
    docker compose -f infra/docker-compose.yml down
    ```
 
-**Result:** `down` keeps the database data in a Docker volume. Your data stays for the next work day.
+**Result:** `down` keeps all service data in the `infra/data/` folders. Your data stays for the next work day.
 
-### Delete the database data (optional)
+### Delete the service data (optional)
 
-```shell
-docker compose -f infra/docker-compose.yml down -v
-```
+1. Stop the stack:
 
-> **Warning:** This command deletes all data in the database.
+   ```shell
+   docker compose -f infra/docker-compose.yml down
+   ```
+
+2. Delete one folder or all folders under `infra/data/`.
+
+> **Warning:** This step deletes the data of the services. Flyway creates the database schema again at the next start.
 
 ## Run the tests
 
@@ -90,22 +108,24 @@ mvn test
 ```
 
 - The test starts a temporary PostgreSQL 19.0 database. Quarkus Dev Services does this automatically.
-- You do not need to start the database from `infra/docker-compose.yml` for the tests.
+- You do not need to start the infrastructure for the tests.
 - The system removes the temporary database after the tests stop.
 
-## Database details
+## Infrastructure services
 
-| Item | Value |
-|---|---|
-| Image | `megalith-lms/postgres:19.0` (from `postgres:19.0`, pinned tag) |
-| Host port | 5433 |
-| Container port | 5432 |
-| Database name | `megalith_lms` |
-| Username | `megalith` |
-| Password | `megalith` |
-| Data storage | Docker volume `megalith-postgres-data` |
+All data lives in gitignored folders under `infra/data/`. This design gives simple filesystem backups.
+
+| Service | Image (pinned) | Host port | Credentials | Data folder |
+|---|---|---|---|---|
+| PostgreSQL | `postgres:19.0` | 5433 | database `megalith_lms`, user `megalith`, password `megalith` | `infra/data/postgres/` |
+| Redis | `redis:8.12.2` | 6379 | none (local dev) | `infra/data/redis/` |
+| RustFS (S3 API) | `rustfs/rustfs:1.1.0` | 9000 (API), 9001 (console) | access key `megalith`, secret `megalith123` | `infra/data/rustfs/` |
+| Keycloak | `keycloak:26.8.4` | 8180 (web console) | admin / admin | `infra/data/keycloak/` |
+| RabbitMQ | `rabbitmq:4.4.2-management` | 5672 (AMQP), 15672 (management UI) | user `megalith`, password `megalith` | `infra/data/rabbitmq/` |
 
 > **Warning:** These credentials are for local development only. Do not use them in production.
+
+Note: MinIO no longer publishes community images. The PRD stack uses RustFS. RustFS speaks the same S3 API.
 
 ## Build a package (optional)
 
@@ -117,7 +137,7 @@ To make a production-style package:
    mvn package
    ```
 
-2. Start the database (see **Quick start**, step 3). The package does not include the database.
+2. Start the infrastructure (see **Quick start**, step 3). The package does not include the infrastructure services.
 3. Run the package:
 
    ```shell
@@ -128,20 +148,10 @@ To make a production-style package:
 
 | Problem | Solution |
 |---|---|
-| `docker compose` says "docker daemon not running" | Start Docker Desktop. Then start the database again. |
-| Port 5433 is in use | Stop the program that uses port 5433. Or change the port mapping in `infra/docker-compose.yml` and in `src/main/resources/application.yml`. |
+| `docker compose` says "docker daemon not running" | Start Docker Desktop. Then start the infrastructure again. |
+| A service port is in use | Stop the program that uses the port. Or change the host port mapping in `infra/docker-compose.yml` and in `src/main/resources/application.yml`. |
 | The application cannot connect to the database | Run `docker compose -f infra/docker-compose.yml up -d`. Wait until the container status is `healthy`. |
 | The application port 8080 is in use | Run `mvn quarkus:dev -Dquarkus.http.port=8081`. |
-
-## Project structure
-
-| Path | Content |
-|---|---|
-| `infra/` | Infrastructure for local development (PostgreSQL) |
-| `src/main/java/` | Application code |
-| `src/main/docker/` | Dockerfiles for the application image |
-| `src/main/resources/application.yml` | Application configuration |
-| `src/test/java/` | Tests |
 
 ## Architecture decisions
 
@@ -155,3 +165,4 @@ It explains who owns the database schema.
 - Hibernate ORM with Panache: <https://quarkus.io/guides/hibernate-orm-panache>
 - REST endpoints: <https://quarkus.io/guides/rest>
 - Flyway migrations: <https://quarkus.io/guides/flyway>
+- RustFS: <https://rustfs.com/>
