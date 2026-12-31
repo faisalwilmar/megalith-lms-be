@@ -1,6 +1,11 @@
 greeting:
   message: "hello"
 
+app:
+  storage:
+    # Bucket created automatically at startup if missing.
+    bucket: megalith-lms-dev
+
 quarkus:
   datasource:
     # Build-time property: must live in the default section so packaged builds
@@ -17,6 +22,15 @@ quarkus:
     # Dev uses the compose Redis (localhost:6379), see %dev below.
     # Test uses Dev Services with a pinned image, see %test below.
     # Prod receives the address through environment variables (QUARKUS_REDIS_HOSTS).
+  s3:
+    # RustFS speaks the S3 API. Dev uses the compose RustFS, see %dev below.
+    # Test receives endpoint and credentials from Testcontainers at runtime.
+    # Note: quarkus.s3.* settings are fixed at build time (they bake into the package).
+    # Prod therefore uses the standard AWS credential chain through environment
+    # variables: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION. No secrets here.
+    aws:
+      # The S3 API requires a region even for a local endpoint override.
+      region: us-east-1
 
 # Dev profile: uses the Dockerized services from infra/docker-compose.yml.
 # Start them with: docker compose -f infra/docker-compose.yml up -d
@@ -31,8 +45,18 @@ quarkus:
         url: jdbc:postgresql://localhost:5433/megalith_lms
     redis:
       hosts: redis://localhost:6379
+    s3:
+      endpoint-override: http://localhost:9000
+      # Local endpoints do not resolve virtual-host bucket names. Use path-style.
+      path-style-access: true
+      aws:
+        credentials:
+          static-provider:
+            # Local development credentials only (see infra/docker-compose.yml).
+            access-key-id: megalith
+            secret-access-key: megalith123
 
-# Tests get temporary services from Dev Services.
+# Tests get temporary services from Dev Services or Testcontainers.
 # Pin their images. Do not let the tags float.
 "%test":
   quarkus:
