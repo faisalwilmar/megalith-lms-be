@@ -51,6 +51,9 @@ public class RabbitMqTestResource implements QuarkusTestResourceLifecycleManager
         props.put("mp.messaging.incoming.phase5-in.exchange.name", "phase5-exchange");
         props.put("mp.messaging.incoming.phase5-in.queue.name", "phase5-queue");
         props.put("mp.messaging.incoming.phase5-in.routing-keys", "phase5-key");
+        // Endpoint for the RabbitMQ readiness health check (see RabbitMqHealthCheck).
+        props.put("app.rabbitmq.host", host);
+        props.put("app.rabbitmq.port", port);
         return props;
     }
 
