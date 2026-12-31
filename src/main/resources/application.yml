@@ -36,6 +36,11 @@ quarkus:
     # Test uses OIDC Dev Services with a pinned image and the same realm file.
     # Prod receives the issuer URL and client id through environment variables.
     # No endpoints are secured yet. This is infrastructure only.
+  messaging:
+    # The RabbitMQ connector (quarkus-messaging-rabbitmq) is on the classpath.
+    # No channels exist yet. Features add them later, with this dev broker:
+    #   localhost:5672, user megalith, password megalith (see infra/docker-compose.yml).
+    # The RoundTrip channel configuration for tests lives in RabbitMqTestResource.
 
 # Dev profile: uses the Dockerized services from infra/docker-compose.yml.
 # Start them with: docker compose -f infra/docker-compose.yml up -d
