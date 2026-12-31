@@ -31,6 +31,11 @@ quarkus:
     aws:
       # The S3 API requires a region even for a local endpoint override.
       region: us-east-1
+  oidc:
+    # Sign-in foundation. Dev uses the compose Keycloak, see %dev below.
+    # Test uses OIDC Dev Services with a pinned image and the same realm file.
+    # Prod receives the issuer URL and client id through environment variables.
+    # No endpoints are secured yet. This is infrastructure only.
 
 # Dev profile: uses the Dockerized services from infra/docker-compose.yml.
 # Start them with: docker compose -f infra/docker-compose.yml up -d
@@ -55,6 +60,9 @@ quarkus:
             # Local development credentials only (see infra/docker-compose.yml).
             access-key-id: megalith
             secret-access-key: megalith123
+    oidc:
+      auth-server-url: http://localhost:8180/realms/lms
+      client-id: lms-backend
 
 # Tests get temporary services from Dev Services or Testcontainers.
 # Pin their images. Do not let the tags float.
@@ -66,3 +74,7 @@ quarkus:
     redis:
       devservices:
         image-name: redis:8.12.2
+    keycloak:
+      devservices:
+        image-name: quay.io/keycloak/keycloak:26.8.4
+        realm-path: infra/keycloak/lms-realm.json

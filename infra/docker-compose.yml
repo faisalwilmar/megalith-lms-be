@@ -87,7 +87,7 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4 # pin: 26.8.4 — 2026-12-21
     container_name: megalith-lms-keycloak
-    command: start-dev --health-enabled=true
+    command: start-dev --import-realm --health-enabled=true
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
@@ -96,6 +96,9 @@ services:
       - "8180:8080"
     volumes:
       - ./data/keycloak:/opt/keycloak/data
+      # Realm imports read from this folder at start (--import-realm).
+      # The import skips a realm that already exists, so restarts are safe.
+      - ./keycloak:/opt/keycloak/data/import
     restart: unless-stopped
     healthcheck:
       # The image ships bash but not curl, so probe the management port via /dev/tcp.
